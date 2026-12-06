@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokédex Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+            min-height: 100vh;
+        }
+        .mono-font {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Classic Pokédex Blue Camera Lens Glow */
+        .pokedex-lens {
+            background: radial-gradient(circle at 30% 30%, #7dd3fc 0%, #0284c7 45%, #0369a1 85%, #0c4a6e 100%);
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.75), inset 0 2px 6px rgba(255, 255, 255, 0.8);
+        }
+        /* Subtle CRT Scanline Effect on Inner Screen */
+        .pokedex-screen-bg {
+            background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+            background-image: 
+                linear-gradient(rgba(15, 23, 42, 0.04) 50%, transparent 50%),
+                linear-gradient(180deg, #f1f5f9 0%, #cbd5e1 100%);
+            background-size: 100% 4px, 100% 100%;
+        }
+        /* Silhouette Filter for Shadow Mode */
+        .silhouette {
+            filter: brightness(0) contrast(1.2) drop-shadow(0 6px 10px rgba(15, 23, 42, 0.35));
+            transition: filter 0.35s ease, transform 0.35s ease;
+        }
+        .revealed {
+            filter: brightness(1) drop-shadow(0 8px 14px rgba(15, 23, 42, 0.25));
+            transition: filter 0.35s ease, transform 0.35s ease;
+            animation: popReveal 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes popReveal {
+            0% { transform: scale(0.9); }
+            60% { transform: scale(1.06); }
+            100% { transform: scale(1); }
+        }
+        @keyframes pulseSlow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.65; }
+        }
+        .led-pulse {
+            animation: pulseSlow 2.4s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-3 sm:p-6 text-slate-900 select-none">
+
+    <!-- Main Vertical Pokédex Chassis -->
+    <main class="w-full max-w-[460px] bg-gradient-to-b from-[#dc0a2d] via-red-600 to-red-700 rounded-3xl shadow-2xl border-4 border-red-800 overflow-hidden flex flex-col">
+        
+        <!-- Top Pokédex Hardware Header (Blue Lens, Indicator LEDs, Score & Streak) -->
+        <header class="px-5 pt-4 pb-3 bg-gradient-to-b from-red-500 to-[#dc0a2d] border-b-4 border-red-800 flex items-center justify-between shadow-md">
+            <div class="flex items-center space-x-3">
+                <!-- Glowing Blue Camera Lens -->
+                <div class="w-12 h-12 rounded-full bg-white p-1 shadow-lg flex items-center justify-center">
+                    <div class="w-full h-full rounded-full pokedex-lens relative">
+                        <div class="w-2.5 h-2.5 rounded-full bg-white/80 absolute top-1.5 left-2"></div>
+                    </div>
+                </div>
+                <!-- Red, Yellow, Green Status LEDs -->
+                <div class="flex space-x-1.5 self-start pt-1">
+                    <span class="w-3 h-3 rounded-full bg-rose-400 border border-red-900 shadow-inner led-pulse"></span>
+                    <span class="w-3 h-3 rounded-full bg-amber-300 border border-amber-700 shadow-inner"></span>
+                    <span class="w-3 h-3 rounded-full bg-emerald-400 border border-emerald-800 shadow-inner"></span>
+                </div>
+            </div>
+
+            <!-- Score & Streak Counters -->
+            <div class="flex items-center space-x-1.5 sm:space-x-2">
+                <div class="bg-red-950/60 border border-red-400/30 rounded-xl px-2 py-1 text-right">
+                    <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-red-200">Score</div>
+                    <div id="score-display" class="mono-font text-xs sm:text-sm font-extrabold text-white leading-tight">0</div>
+                </div>
+                <div class="bg-red-950/60 border border-red-400/30 rounded-xl px-2 py-1 text-right">
+                    <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-amber-200">Streak</div>
+                    <div id="streak-display" class="mono-font text-xs sm:text-sm font-extrabold text-amber-300 leading-tight">0🔥</div>
+                </div>
+                <div class="bg-red-950/60 border border-red-400/30 rounded-xl px-2 py-1 text-right">
+                    <div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-emerald-200">Best</div>
+                    <div id="best-display" class="mono-font text-xs sm:text-sm font-extrabold text-emerald-300 leading-tight">0🏆</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Mode Selector & Controls Bar -->
+        <div class="bg-red-800/95 px-3.5 py-2.5 flex flex-col gap-2 text-xs text-white border-b-2 border-red-900">
+            <!-- Row 1: 5 Quiz Mode Pills -->
+            <div class="grid grid-cols-5 gap-1 bg-red-950/60 p-1 rounded-xl">
+                <button id="mode-name" class="py-1.5 rounded-lg font-bold bg-white text-red-700 shadow-sm transition cursor-pointer text-center">Name</button>
+                <button id="mode-type" class="py-1.5 rounded-lg font-bold text-red-100 hover:text-white transition cursor-pointer text-center">Type</button>
+                <button id="mode-ability" class="py-1.5 rounded-lg font-bold text-red-100 hover:text-white transition cursor-pointer text-center">Ability</button>
+                <button id="mode-weakness" class="py-1.5 rounded-lg font-bold text-red-100 hover:text-white transition cursor-pointer text-center">Weakness</button>
+                <button id="mode-mixed" class="py-1.5 rounded-lg font-bold text-red-100 hover:text-white transition cursor-pointer text-center">Mixed</button>
+            </div>
+
+            <!-- Row 2: Generation 1-9 Filter, Shadow Mode & SFX Toggle -->
+            <div class="flex items-center justify-between gap-1.5">
+                <select id="gen-filter" aria-label="Generation Filter" class="flex-1 min-w-0 bg-red-950/70 hover:bg-red-950 text-red-100 font-bold px-2.5 py-1.5 rounded-xl border border-red-400/25 focus:outline-none cursor-pointer truncate">
+                    <option value="all">All Gens (1–1025)</option>
+                    <option value="1">Gen I: Kanto (1–151)</option>
+                    <option value="2">Gen II: Johto (152–251)</option>
+                    <option value="3">Gen III: Hoenn (252–386)</option>
+                    <option value="4">Gen IV: Sinnoh (387–493)</option>
+                    <option value="5">Gen V: Unova (494–649)</option>
+                    <option value="6">Gen VI: Kalos (650–721)</option>
+                    <option value="7">Gen VII: Alola (722–809)</option>
+                    <option value="8">Gen VIII: Galar/Hisui (810–905)</option>
+                    <option value="9">Gen IX: Paldea (906–1025)</option>
+                </select>
+
+                <div class="flex items-center space-x-1.5 shrink-0">
+                    <button id="silhouette-toggle" title="Toggle Shadow Mode (Silhouette Challenge)" class="flex items-center space-x-1 bg-red-950/60 hover:bg-red-950 px-2.5 py-1.5 rounded-xl font-bold transition cursor-pointer border border-transparent">
+                        <span>👤</span>
+                        <span>Shadow</span>
+                    </button>
+                    <button id="sound-toggle" title="Toggle Retro SFX" class="bg-red-950/60 hover:bg-red-950 px-2.5 py-1.5 rounded-xl font-bold transition cursor-pointer">
+                        SFX 🔊
+                    </button>
+                </div>
+            </div>
+
+            <!-- Row 3: Chiptune BGM Synthesizer Player Bar -->
+            <div class="flex items-center justify-between gap-1.5 bg-red-950/75 px-2.5 py-1.5 rounded-xl border border-red-400/20">
+                <button id="bgm-toggle" title="Play/Pause Chiptune Background Music" class="flex items-center space-x-1 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold px-2.5 py-1 rounded-lg shadow-xs transition cursor-pointer shrink-0">
+                    <span id="bgm-icon">▶</span>
+                    <span id="bgm-label">BGM</span>
+                </button>
+
+                <select id="bgm-track-select" aria-label="Background Music Track" class="flex-1 min-w-0 bg-red-900/70 text-amber-100 font-bold text-[11px] px-2 py-1 rounded-lg border border-red-400/20 focus:outline-none cursor-pointer truncate">
+                    <option value="auto">🎵 Auto (Match Gen)</option>
+                    <option value="1">Gen 1: Kanto Journey</option>
+                    <option value="2">Gen 2: Johto Dawn</option>
+                    <option value="3">Gen 3: Hoenn Trumpets</option>
+                    <option value="4">Gen 4: Sinnoh Lake Synth</option>
+                    <option value="5">Gen 5: Unova Route Drive</option>
+                    <option value="6">Gen 6: Kalos Waltz</option>
+                    <option value="7">Gen 7: Alola Island Breeze</option>
+                    <option value="8">Gen 8: Galar Stadium Rock</option>
+                    <option value="9">Gen 9: Paldea Open-World</option>
+                </select>
+
+                <div class="flex items-center space-x-1 shrink-0" title="BGM Volume">
+                    <span class="text-[11px]">🎶</span>
+                    <input id="bgm-volume" type="range" min="0" max="100" value="35" aria-label="BGM Volume" class="w-12 sm:w-14 accent-amber-400 cursor-pointer">
+                </div>
+            </div>
+        </div>
+
+        <!-- Upper Section: Pokédex Bezel & Inner Screen -->
+        <section class="p-4 sm:p-5 pb-3">
+            <!-- White/Slate Outer Screen Bezel -->
+            <div class="bg-slate-100 rounded-2xl p-3 sm:p-3.5 shadow-inner border-2 border-slate-300">
+                <!-- Bezel Top Tiny Red Dots -->
+                <div class="flex justify-center space-x-3 mb-2">
+                    <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                    <span class="w-2 h-2 rounded-full bg-red-500"></span>
+                </div>
+
+                <!-- Inner LCD Display -->
+                <div class="pokedex-screen-bg rounded-xl border-2 border-slate-400 h-56 sm:h-60 relative flex flex-col items-center justify-center p-3 overflow-hidden shadow-inner">
+                    
+                    <!-- Top Overlay: Dex Number & Generation Pill -->
+                    <div class="absolute top-2 left-2.5 right-2.5 flex items-center justify-between text-[11px] font-extrabold text-slate-600 z-20">
+                        <span id="dex-number" class="mono-font bg-white/85 px-2 py-0.5 rounded-md border border-slate-300 shadow-xs">#???</span>
+                        <span id="gen-badge" class="bg-slate-800 text-white px-2 py-0.5 rounded-md shadow-xs">Scanning...</span>
+                    </div>
+
+                    <!-- Loading Spinner -->
+                    <div id="loader" class="flex flex-col items-center justify-center space-y-2 z-10">
+                        <div class="w-10 h-10 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+                        <span class="text-xs font-bold text-slate-600 tracking-wide">Scanning Pokédex...</span>
+                    </div>
+
+                    <!-- Pokémon Official Artwork Sprite + Optional Name Tag -->
+                    <div id="sprite-wrapper" class="hidden flex-col items-center justify-center z-10 mt-4">
+                        <img 
+                            id="pokemon-image" 
+                            src="" 
+                            alt="Mystery Pokémon" 
+                            class="w-36 h-36 sm:w-40 sm:h-40 object-contain"
+                        />
+                        <div id="pokemon-name-tag" class="hidden mt-1 px-3 py-0.5 rounded-full bg-slate-800/90 text-white font-extrabold text-xs tracking-wide shadow">
+                            <!-- Pokémon Name shown in Type/Ability modes or after answering -->
+                        </div>
+                    </div>
+
+                    <!-- Weakness Mode Display Panel (Hides Sprite & Shows Defensive Type Weaknesses) -->
+                    <div id="weakness-display" class="hidden z-10 w-full flex flex-col items-center justify-center text-center px-1 pt-5">
+                        <div class="w-9 h-9 rounded-full bg-slate-800 text-amber-300 flex items-center justify-center font-black text-base shadow-md mb-1 border-2 border-slate-600">
+                            ?
+                        </div>
+                        <span class="text-[11px] font-black uppercase tracking-widest text-slate-700 mb-2">
+                            Defensive Weaknesses
+                        </span>
+                        <div id="weakness-badges" class="flex flex-wrap items-center justify-center gap-1.5 max-w-[330px]">
+                            <!-- 4x and 2x Weakness Multiplier Badges -->
+                        </div>
+                        <p id="weakness-clue" class="mt-2.5 text-[11px] font-bold text-slate-700 bg-white/85 px-3 py-0.5 rounded-full border border-slate-300 shadow-2xs">
+                            <!-- Non-giveaway clue injected here -->
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Bezel Bottom Speaker Grill & Red Button -->
+                <div class="flex items-center justify-between mt-2.5 px-2">
+                    <div class="w-4 h-4 rounded-full bg-red-600 border border-red-800 shadow-xs"></div>
+                    <div class="flex flex-col space-y-1 w-12">
+                        <div class="h-0.5 bg-slate-400 rounded"></div>
+                        <div class="h-0.5 bg-slate-400 rounded"></div>
+                        <div class="h-0.5 bg-slate-400 rounded"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Question Prompt Banner -->
+        <div class="px-5 py-1.5 text-center">
+            <h1 id="question-text" class="text-white font-extrabold text-base sm:text-lg tracking-tight drop-shadow-sm">
+                Who's that Pokémon?
+            </h1>
+            <p id="feedback-subtext" class="text-xs text-red-100 mt-0.5 min-h-[1rem] font-medium">
+                Select the correct answer below
+            </p>
+        </div>
+
+        <!-- Lower Section: 4 Vertically Stacked Multiple-Choice Buttons -->
+        <section id="options-container" class="px-5 py-2 flex flex-col space-y-2.5">
+            <!-- 4 Option Buttons injected dynamically -->
+        </section>
+
+        <!-- Footer Controls: Auto-Next Toggle & Next Pokémon Button -->
+        <footer class="px-5 pt-2.5 pb-5 flex items-center justify-between gap-3">
+            <label class="flex items-center space-x-2 text-xs font-bold text-red-100 cursor-pointer bg-red-950/45 px-3 py-2.5 rounded-xl border border-red-400/20 hover:bg-red-950/70 transition">
+                <input id="auto-next-checkbox" type="checkbox" class="w-4 h-4 accent-amber-400 rounded cursor-pointer">
+                <span>Auto-next (1.5s)</span>
+            </label>
+
+            <button 
+                id="next-btn" 
+                disabled
+                class="flex-1 bg-amber-400 hover:bg-amber-300 disabled:bg-red-900/50 disabled:text-red-300/50 text-slate-900 font-extrabold text-sm py-2.5 px-4 rounded-xl shadow-md transition transform active:scale-95 disabled:cursor-not-allowed cursor-pointer"
+            >
+                Next Pokémon ➔
+            </button>
+        </footer>
+    </main>
+
+    <script>
+        // --- Generation Ranges (Gen 1 through Gen 9 + All) ---
+        const GENERATIONS = {
+            all: { min: 1, max: 1025, label: 'ALL GENERATIONS' },
+            1: { min: 1, max: 151, label: 'GEN I • KANTO' },
+            2: { min: 152, max: 251, label: 'GEN II • JOHTO' },
+            3: { min: 252, max: 386, label: 'GEN III • HOENN' },
+            4: { min: 387, max: 493, label: 'GEN IV • SINNOH' },
+            5: { min: 494, max: 649, label: 'GEN V • UNOVA' },
+            6: { min: 650, max: 721, label: 'GEN VI • KALOS' },
+            7: { min: 722, max: 809, label: 'GEN VII • ALOLA' },
+            8: { min: 810, max: 905, label: 'GEN VIII • GALAR/HISUI' },
+            9: { min: 906, max: 1025, label: 'GEN IX • PALDEA' }
+        };
+
+        // --- Configuration & State ---
+        let selectedGenKey = 'all'; // 'all' or '1'..'9'
+        let currentQuestion = null;
+        let selectedQuizMode = 'name'; // 'name', 'type', 'ability', 'weakness', 'mixed'
+        let isSilhouetteMode = false;
+        let isSoundEnabled = true;
+        let hasAnswered = false;
+        let score = 0;
+        let streak = 0;
+        let bestStreak = 0;
+        let autoNextTimeout = null;
+        let prefetchedRound = null;
+
+        // Caches for instant transitions
+        const pokemonCache = new Map();
+        const typeDamageCache = new Map();
+
+        // Diverse Offline Fallback Pool covering Gens 1–9
+        const FALLBACK_POKEMON = [
+            { id: 1, name: 'Bulbasaur', types: ['Grass', 'Poison'], rawTypes: ['grass', 'poison'], abilities: ['Overgrow', 'Chlorophyll'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/1.png' },
+            { id: 4, name: 'Charmander', types: ['Fire'], rawTypes: ['fire'], abilities: ['Blaze', 'Solar Power'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/4.png' },
+            { id: 7, name: 'Squirtle', types: ['Water'], rawTypes: ['water'], abilities: ['Torrent', 'Rain Dish'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/7.png' },
+            { id: 25, name: 'Pikachu', types: ['Electric'], rawTypes: ['electric'], abilities: ['Static', 'Lightning Rod'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png' },
+            { id: 59, name: 'Arcanine', types: ['Fire'], rawTypes: ['fire'], abilities: ['Intimidate', 'Flash Fire', 'Justified'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/59.png' },
+            { id: 94, name: 'Gengar', types: ['Ghost', 'Poison'], rawTypes: ['ghost', 'poison'], abilities: ['Cursed Body'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/94.png' },
+            { id: 197, name: 'Umbreon', types: ['Dark'], rawTypes: ['dark'], abilities: ['Synchronize', 'Inner Focus'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/197.png' },
+            { id: 248, name: 'Tyranitar', types: ['Rock', 'Dark'], rawTypes: ['rock', 'dark'], abilities: ['Sand Stream', 'Unnerve'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/248.png' },
+            { id: 282, name: 'Gardevoir', types: ['Psychic', 'Fairy'], rawTypes: ['psychic', 'fairy'], abilities: ['Synchronize', 'Trace', 'Telepathy'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/282.png' },
+            { id: 302, name: 'Sableye', types: ['Dark', 'Ghost'], rawTypes: ['dark', 'ghost'], abilities: ['Keen Eye', 'Stall', 'Prankster'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/302.png' },
+            { id: 445, name: 'Garchomp', types: ['Dragon', 'Ground'], rawTypes: ['dragon', 'ground'], abilities: ['Sand Veil', 'Rough Skin'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/445.png' },
+            { id: 448, name: 'Lucario', types: ['Fighting', 'Steel'], rawTypes: ['fighting', 'steel'], abilities: ['Steadfast', 'Inner Focus', 'Justified'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/448.png' },
+            { id: 571, name: 'Zoroark', types: ['Dark'], rawTypes: ['dark'], abilities: ['Illusion'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/571.png' },
+            { id: 609, name: 'Chandelure', types: ['Ghost', 'Fire'], rawTypes: ['ghost', 'fire'], abilities: ['Flash Fire', 'Flame Body', 'Infiltrator'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/609.png' },
+            { id: 658, name: 'Greninja', types: ['Water', 'Dark'], rawTypes: ['water', 'dark'], abilities: ['Torrent', 'Protean', 'Battle Bond'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/658.png' },
+            { id: 700, name: 'Sylveon', types: ['Fairy'], rawTypes: ['fairy'], abilities: ['Cute Charm', 'Pixilate'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/700.png' },
+            { id: 778, name: 'Mimikyu', types: ['Ghost', 'Fairy'], rawTypes: ['ghost', 'fairy'], abilities: ['Disguise'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/778.png' },
+            { id: 887, name: 'Dragapult', types: ['Dragon', 'Ghost'], rawTypes: ['dragon', 'ghost'], abilities: ['Clear Body', 'Infiltrator', 'Cursed Body'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/887.png' },
+            { id: 937, name: 'Ceruledge', types: ['Fire', 'Ghost'], rawTypes: ['fire', 'ghost'], abilities: ['Flash Fire', 'Weak Armor'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/937.png' },
+            { id: 1000, name: 'Gholdengo', types: ['Steel', 'Ghost'], rawTypes: ['steel', 'ghost'], abilities: ['Good as Gold'], sprite: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/1000.png' }
+        ];
+// ... existing code ... -->
+        // --- DOM Elements ---
+        const scoreDisplay = document.getElementById('score-display');
+        const streakDisplay = document.getElementById('streak-display');
+        const bestDisplay = document.getElementById('best-display');
+        const dexNumberEl = document.getElementById('dex-number');
+        const genBadgeEl = document.getElementById('gen-badge');
+        const loaderEl = document.getElementById('loader');
+        const spriteWrapperEl = document.getElementById('sprite-wrapper');
+        const pokemonImgEl = document.getElementById('pokemon-image');
+        const pokemonNameTagEl = document.getElementById('pokemon-name-tag');
+        const weaknessDisplayEl = document.getElementById('weakness-display');
+        const weaknessBadgesEl = document.getElementById('weakness-badges');
+        const weaknessClueEl = document.getElementById('weakness-clue');
+        const questionTextEl = document.getElementById('question-text');
+        const feedbackSubtextEl = document.getElementById('feedback-subtext');
+        const optionsContainer = document.getElementById('options-container');
+        const nextBtn = document.getElementById('next-btn');
+        const autoNextCheckbox = document.getElementById('auto-next-checkbox');
+        const silhouetteToggle = document.getElementById('silhouette-toggle');
+        const soundToggle = document.getElementById('sound-toggle');
+        const genFilterSelect = document.getElementById('gen-filter');
+        const bgmToggleBtn = document.getElementById('bgm-toggle');
+        const bgmIconEl = document.getElementById('bgm-icon');
+        const bgmLabelEl = document.getElementById('bgm-label');
+        const bgmTrackSelect = document.getElementById('bgm-track-select');
+        const bgmVolumeSlider = document.getElementById('bgm-volume');
+
+        const modeButtons = {
+            name: document.getElementById('mode-name'),
+            type: document.getElementById('mode-type'),
+            ability: document.getElementById('mode-ability'),
+            weakness: document.getElementById('mode-weakness'),
+            mixed: document.getElementById('mode-mixed')
+        };
+
+        // --- Shared Web Audio Context ---
+        let audioCtx = null;
+        function ensureAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        // --- Web Audio API Retro SFX ---
+        function playRetroSound(type) {
+            if (!isSoundEnabled) return;
+            try {
+                const ctx = ensureAudioContext();
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (type === 'correct') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(659.25, now);
+                    osc.frequency.setValueAtTime(830.61, now + 0.07);
+                    osc.frequency.setValueAtTime(987.77, now + 0.14);
+                    osc.frequency.setValueAtTime(1318.51, now + 0.21);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+                    osc.start(now);
+                    osc.stop(now + 0.42);
+                } else if (type === 'wrong') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.setValueAtTime(164.81, now + 0.14);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } else if (type === 'click') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(520, now);
+                    gain.gain.setValueAtTime(0.06, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+                }
+            } catch (e) {
+                // Ignore audio errors if blocked
+            }
+        }
+
+        // --- Multi-Voice Chiptune BGM Synthesizer (Gen 1 through Gen 9 Themes) ---
+        const N = {
+            R: 0,
+            C3: 130.81, D3: 146.83, Eb3: 155.56, E3: 164.81, F3: 174.61, Fs3: 185.00, G3: 196.00, Ab3: 207.65, A3: 220.00, Bb3: 233.08, B3: 246.94,
+            C4: 261.63, Cs4: 277.18, D4: 293.66, Eb4: 311.13, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.00, Ab4: 415.30, A4: 440.00, Bb4: 466.16, B4: 493.88,
+            C5: 523.25, Cs5: 554.37, D5: 587.33, Eb5: 622.25, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, Ab5: 830.61, A5: 880.00, Bb5: 932.33, B5: 987.77,
+            C6: 1046.50
+        };
+
+        // 9 Distinct Chiptune Musical Arrangements (16 eighth-note steps per loop)
+        const GEN_BGM_TRACKS = {
+            1: {
+                name: 'Gen 1: Kanto Journey',
+                tempo: 136,
+                leadWave: 'square',
+                bassWave: 'triangle',
+                lead: [N.G4, N.C5, N.E5, N.G5, N.E5, N.C5, N.D5, N.B4, N.C5, N.E5, N.G5, N.A5, N.G5, N.E5, N.D5, N.R],
+                bass: [N.C3, N.G3, N.C3, N.G3, N.G3, N.D3, N.G3, N.D3, N.A3, N.E3, N.F3, N.C3, N.G3, N.D3, N.G3, N.B3]
+            },
+            2: {
+                name: 'Gen 2: Johto Dawn',
+                tempo: 122,
+                leadWave: 'triangle',
+                bassWave: 'sine',
+                lead: [N.D5, N.Fs5, N.A5, N.G5, N.Fs5, N.E5, N.D5, N.A4, N.B4, N.D5, N.G5, N.Fs5, N.E5, N.Cs5, N.D5, N.R],
+                bass: [N.D3, N.A3, N.D3, N.A3, N.B3, N.Fs3, N.B3, N.Fs3, N.G3, N.D3, N.G3, N.D3, N.A3, N.E3, N.A3, N.E3]
+            },
+            3: {
+                name: 'Gen 3: Hoenn Trumpets',
+                tempo: 144,
+                leadWave: 'sawtooth',
+                bassWave: 'triangle',
+                lead: [N.F4, N.Bb4, N.D5, N.F5, N.Eb5, N.D5, N.C5, N.Bb4, N.C5, N.Eb5, N.G5, N.F5, N.Eb5, N.D5, N.C5, N.R],
+                bass: [N.Bb3, N.F3, N.Bb3, N.F3, N.G3, N.D3, N.G3, N.D3, N.Eb3, N.Bb3, N.Eb3, N.Bb3, N.F3, N.C3, N.F3, N.A3]
+            },
+            4: {
+                name: 'Gen 4: Sinnoh Lake Synth',
+                tempo: 116,
+                leadWave: 'sine',
+                bassWave: 'triangle',
+                lead: [N.E5, N.B4, N.Cs5, N.Gs4, N.A4, N.E4, N.Fs4, N.B4, N.E5, N.Ds5, N.Cs5, N.B4, N.A4, N.Gs4, N.Fs4, N.B4],
+                bass: [N.E3, N.B3, N.Cs3, N.Gs3, N.A3, N.E3, N.B3, N.Fs3, N.E3, N.B3, N.Cs3, N.Gs3, N.A3, N.E3, N.B3, N.B3]
+            },
+            5: {
+                name: 'Gen 5: Unova Route Drive',
+                tempo: 150,
+                leadWave: 'square',
+                bassWave: 'sawtooth',
+                lead: [N.C5, N.G4, N.Eb5, N.D5, N.C5, N.Bb4, N.G4, N.Bb4, N.C5, N.Eb5, N.G5, N.F5, N.Eb5, N.D5, N.C5, N.G4],
+                bass: [N.C3, N.C3, N.Eb3, N.Eb3, N.Ab3, N.Ab3, N.Bb3, N.Bb3, N.C3, N.C3, N.Eb3, N.Eb3, N.F3, N.G3, N.C3, N.G3]
+            },
+            6: {
+                name: 'Gen 6: Kalos Waltz',
+                tempo: 132,
+                leadWave: 'triangle',
+                bassWave: 'triangle',
+                lead: [N.G5, N.E5, N.C5, N.A5, N.F5, N.D5, N.B5, N.G5, N.D5, N.C6, N.G5, N.E5, N.F5, N.D5, N.B4, N.C5],
+                bass: [N.C3, N.E3, N.G3, N.F3, N.A3, N.C4, N.G3, N.B3, N.D4, N.C3, N.E3, N.G3, N.G3, N.B3, N.D3, N.C3]
+            },
+            7: {
+                name: 'Gen 7: Alola Island Breeze',
+                tempo: 126,
+                leadWave: 'triangle',
+                bassWave: 'sine',
+                lead: [N.C5, N.E5, N.G5, N.A5, N.G5, N.E5, N.C5, N.D5, N.F5, N.A5, N.G5, N.F5, N.E5, N.D5, N.C5, N.R],
+                bass: [N.C3, N.R, N.G3, N.C3, N.A3, N.R, N.E3, N.A3, N.F3, N.R, N.C3, N.F3, N.G3, N.R, N.D3, N.G3]
+            },
+            8: {
+                name: 'Gen 8: Galar Stadium Rock',
+                tempo: 154,
+                leadWave: 'sawtooth',
+                bassWave: 'square',
+                lead: [N.E4, N.E4, N.G4, N.A4, N.B4, N.B4, N.D5, N.B4, N.E5, N.D5, N.B4, N.A4, N.G4, N.A4, N.B4, N.R],
+                bass: [N.E3, N.E3, N.E3, N.E3, N.G3, N.G3, N.G3, N.G3, N.A3, N.A3, N.A3, N.A3, N.B3, N.B3, N.B3, N.B3]
+            },
+            9: {
+                name: 'Gen 9: Paldea Open-World',
+                tempo: 140,
+                leadWave: 'square',
+                bassWave: 'triangle',
+                lead: [N.A4, N.Cs5, N.E5, N.A5, N.Gs5, N.E5, N.Cs5, N.B4, N.D5, N.Fs5, N.A5, N.Gs5, N.Fs5, N.E5, N.Cs5, N.E5],
+                bass: [N.A3, N.E3, N.A3, N.E3, N.E3, N.B3, N.E3, N.B3, N.D3, N.A3, N.D3, N.A3, N.E3, N.B3, N.E3, N.Gs3]
+            }
+        };
+
+        let isBgmPlaying = false;
+        let bgmIntervalId = null;
+        let bgmStep = 0;
+        let bgmVolume = 0.35;
+
+        function getActiveBgmTrackNumber(pokemonId = null) {
+            const trackSetting = bgmTrackSelect.value;
+            if (trackSetting !== 'auto') {
+                return Number(trackSetting);
+            }
+            if (selectedGenKey !== 'all') {
+                return Number(selectedGenKey);
+            }
+            if (pokemonId) {
+                return getGenerationNumber(pokemonId);
+            }
+            return 1;
+        }
+
+        function playBgmStep() {
+            if (!isBgmPlaying) return;
+            try {
+                const ctx = ensureAudioContext();
+                const currentPokeId = currentQuestion && currentQuestion.pokemon ? currentQuestion.pokemon.id : null;
+                const trackNum = getActiveBgmTrackNumber(currentPokeId);
+                const track = GEN_BGM_TRACKS[trackNum] || GEN_BGM_TRACKS[1];
+
+                const stepIdx = bgmStep % track.lead.length;
+                const leadFreq = track.lead[stepIdx];
+                const bassFreq = track.bass[stepIdx];
+                const stepDuration = (60 / track.tempo) / 2; // eighth note
+                const now = ctx.currentTime;
+
+                // Lead melody voice
+                if (leadFreq && leadFreq > 0 && bgmVolume > 0) {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = track.leadWave;
+                    osc.frequency.setValueAtTime(leadFreq, now);
+                    const peak = (track.leadWave === 'sawtooth' ? 0.055 : 0.075) * bgmVolume;
+                    gain.gain.setValueAtTime(peak, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0008, now + stepDuration * 0.9);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + stepDuration * 0.92);
+                }
+
+                // Bass accompaniment voice
+                if (bassFreq && bassFreq > 0 && bgmVolume > 0) {
+                    const bassOsc = ctx.createOscillator();
+                    const bassGain = ctx.createGain();
+                    bassOsc.type = track.bassWave;
+                    bassOsc.frequency.setValueAtTime(bassFreq, now);
+                    const bassPeak = 0.085 * bgmVolume;
+                    bassGain.gain.setValueAtTime(bassPeak, now);
+                    bassGain.gain.exponentialRampToValueAtTime(0.0008, now + stepDuration * 0.95);
+                    bassOsc.connect(bassGain);
+                    bassGain.connect(ctx.destination);
+                    bassOsc.start(now);
+                    bassOsc.stop(now + stepDuration * 0.96);
+                }
+
+                bgmStep++;
+            } catch (e) {
+                // Ignore audio errors
+            }
+        }
+
+        function restartBgmLoop() {
+            clearInterval(bgmIntervalId);
+            if (!isBgmPlaying) return;
+            const currentPokeId = currentQuestion && currentQuestion.pokemon ? currentQuestion.pokemon.id : null;
+            const trackNum = getActiveBgmTrackNumber(currentPokeId);
+            const track = GEN_BGM_TRACKS[trackNum] || GEN_BGM_TRACKS[1];
+            const stepMs = ((60 / track.tempo) / 2) * 1000;
+            bgmIntervalId = setInterval(playBgmStep, stepMs);
+        }
+
+        function toggleBgm() {
+            isBgmPlaying = !isBgmPlaying;
+            if (isBgmPlaying) {
+                ensureAudioContext();
+                bgmIconEl.textContent = '⏸';
+                bgmLabelEl.textContent = 'Pause';
+                bgmToggleBtn.classList.remove('bg-amber-400', 'hover:bg-amber-300');
+                bgmToggleBtn.classList.add('bg-emerald-400', 'hover:bg-emerald-300');
+                playBgmStep();
+                restartBgmLoop();
+            } else {
+                clearInterval(bgmIntervalId);
+                bgmIconEl.textContent = '▶';
+                bgmLabelEl.textContent = 'BGM';
+                bgmToggleBtn.classList.remove('bg-emerald-400', 'hover:bg-emerald-300');
+                bgmToggleBtn.classList.add('bg-amber-400', 'hover:bg-amber-300');
+            }
+        }
+
+        // --- Helper Utilities ---
+        function getRandomInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        function getRandomPokemonIdForSelectedGen() {
+            const range = GENERATIONS[selectedGenKey] || GENERATIONS.all;
+            return getRandomInt(range.min, range.max);
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function getGenerationNumber(id) {
+            if (id <= 151) return 1;
+            if (id <= 251) return 2;
+            if (id <= 386) return 3;
+            if (id <= 493) return 4;
+            if (id <= 649) return 5;
+            if (id <= 721) return 6;
+            if (id <= 809) return 7;
+            if (id <= 905) return 8;
+            return 9;
+        }
+
+        function getGenerationLabel(id) {
+            const genNum = getGenerationNumber(id);
+            return GENERATIONS[genNum].label;
+        }
+
+        function formatPokemonName(rawName) {
+            const specialNames = {
+                'nidoran-f': 'Nidoran♀',
+                'nidoran-m': 'Nidoran♂',
+                'mr-mime': 'Mr. Mime',
+                'mime-jr': 'Mime Jr.',
+                'mr-rime': 'Mr. Rime',
+                'ho-oh': 'Ho-Oh',
+                'porygon-z': 'Porygon-Z',
+                'jangmo-o': 'Jangmo-o',
+                'hakamo-o': 'Hakamo-o',
+                'kommo-o': 'Kommo-o',
+                'tapu-koko': 'Tapu Koko',
+                'tapu-lele': 'Tapu Lele',
+                'tapu-bulu': 'Tapu Bulu',
+                'tapu-fini': 'Tapu Fini',
+                'type-null': 'Type: Null',
+                'wo-chien': 'Wo-Chien',
+                'chien-pao': 'Chien-Pao',
+                'ting-lu': 'Ting-Lu',
+                'chi-yu': 'Chi-Yu',
+                'great-tusk': 'Great Tusk',
+                'scream-tail': 'Scream Tail',
+                'brute-bonnet': 'Brute Bonnet',
+                'flutter-mane': 'Flutter Mane',
+                'slither-wing': 'Slither Wing',
+                'sandy-shocks': 'Sandy Shocks',
+                'iron-treads': 'Iron Treads',
+                'iron-bundle': 'Iron Bundle',
+                'iron-hands': 'Iron Hands',
+                'iron-jugulis': 'Iron Jugulis',
+                'iron-moth': 'Iron Moth',
+                'iron-thorns': 'Iron Thorns',
+                'roaring-moon': 'Roaring Moon',
+                'iron-valiant': 'Iron Valiant',
+                'walking-wake': 'Walking Wake',
+                'iron-leaves': 'Iron Leaves',
+                'gouging-fire': 'Gouging Fire',
+                'raging-bolt': 'Raging Bolt',
+                'iron-boulder': 'Iron Boulder',
+                'iron-crown': 'Iron Crown'
+            };
+            if (specialNames[rawName]) return specialNames[rawName];
+
+            // Clean multi-form PokéAPI slugs (e.g., "deoxys-normal", "mimikyu-disguised", "giratina-altered")
+            const baseName = rawName.split('-')[0];
+            return baseName.charAt(0).toUpperCase() + baseName.slice(1);
+        }
+
+        function formatAbilityName(rawAbility) {
+            return rawAbility
+                .split('-')
+                .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                .join(' ');
+        }
+
+        // --- Pokémon Types Metadata & Colors ---
+        const POKEMON_TYPES = [
+            { name: 'Normal', slug: 'normal', color: 'bg-stone-400 text-stone-950' },
+            { name: 'Fire', slug: 'fire', color: 'bg-orange-500 text-white' },
+            { name: 'Water', slug: 'water', color: 'bg-blue-500 text-white' },
+            { name: 'Electric', slug: 'electric', color: 'bg-yellow-400 text-slate-900' },
+            { name: 'Grass', slug: 'grass', color: 'bg-emerald-500 text-white' },
+            { name: 'Ice', slug: 'ice', color: 'bg-cyan-300 text-slate-900' },
+            { name: 'Fighting', slug: 'fighting', color: 'bg-red-700 text-white' },
+            { name: 'Poison', slug: 'poison', color: 'bg-purple-600 text-white' },
+            { name: 'Ground', slug: 'ground', color: 'bg-amber-600 text-white' },
+            { name: 'Flying', slug: 'flying', color: 'bg-indigo-400 text-white' },
+            { name: 'Psychic', slug: 'psychic', color: 'bg-pink-500 text-white' },
+            { name: 'Bug', slug: 'bug', color: 'bg-lime-500 text-slate-950' },
+            { name: 'Rock', slug: 'rock', color: 'bg-yellow-700 text-white' },
+            { name: 'Ghost', slug: 'ghost', color: 'bg-violet-800 text-white' },
+            { name: 'Dragon', slug: 'dragon', color: 'bg-indigo-700 text-white' },
+            { name: 'Dark', slug: 'dark', color: 'bg-neutral-800 text-white' },
+            { name: 'Steel', slug: 'steel', color: 'bg-slate-400 text-slate-950' },
+            { name: 'Fairy', slug: 'fairy', color: 'bg-rose-300 text-slate-950' }
+        ];
+
+        // --- Common Ability Distractor Pool ---
+        const ABILITY_POOL = [
+            'Overgrow', 'Blaze', 'Torrent', 'Shield Dust', 'Shed Skin', 'Compound Eyes',
+            'Swarm', 'Keen Eye', 'Tangled Feet', 'Run Away', 'Guts', 'Intimidate',
+            'Static', 'Sand Veil', 'Poison Point', 'Cute Charm', 'Flash Fire',
+            'Inner Focus', 'Chlorophyll', 'Effect Spore', 'Synchronize', 'Clear Body',
+            'Natural Cure', 'Serene Grace', 'Swift Swim', 'Levitate', 'Flame Body',
+            'Huge Power', 'Thick Fat', 'Drizzle', 'Drought', 'Sand Stream', 'Snow Warning',
+            'Technician', 'Adaptability', 'Magic Guard', 'Multiscale', 'Prankster',
+            'Sturdy', 'Water Absorb', 'Volt Absorb', 'Rough Skin', 'Sheer Force',
+            'Speed Boost', 'Rock Head', 'Mold Breaker', 'Infiltrator', 'Cursed Body',
+            'Pixilate', 'Disguise', 'Protean', 'Illusion', 'Good as Gold', 'Regenerator'
+        ];
+
+        // --- Fetch & Cache Pokémon Data from PokéAPI ---
+        async function fetchPokemonById(id) {
+            if (pokemonCache.has(id)) {
+                return pokemonCache.get(id);
+            }
+            try {
+                const res = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`);
+                if (!res.ok) throw new Error('PokéAPI request failed');
+                const data = await res.json();
+
+                const rawTypes = data.types.map(t => t.type.name);
+                const types = rawTypes.map(slug => slug.charAt(0).toUpperCase() + slug.slice(1));
+                const abilities = [...new Set(data.abilities.map(a => formatAbilityName(a.ability.name)))];
+                const sprite =
+                    data.sprites?.other?.['official-artwork']?.front_default ||
+                    data.sprites?.front_default ||
+                    `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+
+                const formatted = {
+                    id: data.id,
+                    name: formatPokemonName(data.name),
+                    types,
+                    rawTypes,
+                    abilities: abilities.length > 0 ? abilities : ['Keen Eye'],
+                    sprite
+                };
+
+                pokemonCache.set(id, formatted);
+                return formatted;
+            } catch (err) {
+                const range = GENERATIONS[selectedGenKey] || GENERATIONS.all;
+                const pool = FALLBACK_POKEMON.filter(p => p.id >= range.min && p.id <= range.max);
+                const source = pool.length > 0 ? pool : FALLBACK_POKEMON;
+                return source[id % source.length];
+            }
+        }
+
+        // --- Fetch & Cache Defensive Type Damage Multipliers ---
+        async function fetchTypeDamageRelations(typeSlug) {
+            if (typeDamageCache.has(typeSlug)) {
+                return typeDamageCache.get(typeSlug);
+            }
+            try {
+                const res = await fetch(`https://pokeapi.co/api/v2/type/${typeSlug}`);
+                if (!res.ok) throw new Error('Type API failed');
+                const data = await res.json();
+                const relations = {
+                    doubleFrom: data.damage_relations.double_damage_from.map(t => t.name),
+                    halfFrom: data.damage_relations.half_damage_from.map(t => t.name),
+                    noFrom: data.damage_relations.no_damage_from.map(t => t.name)
+                };
+                typeDamageCache.set(typeSlug, relations);
+                return relations;
+            } catch (e) {
+                return { doubleFrom: [], halfFrom: [], noFrom: [] };
+            }
+        }
+
+        async function calculatePokemonWeaknesses(rawTypes) {
+            const multipliers = {};
+            POKEMON_TYPES.forEach(t => {
+                multipliers[t.slug] = 1;
+            });
+
+            const relsList = await Promise.all(rawTypes.map(slug => fetchTypeDamageRelations(slug)));
+            for (const rels of relsList) {
+                rels.doubleFrom.forEach(atk => { if (multipliers[atk] !== undefined) multipliers[atk] *= 2; });
+                rels.halfFrom.forEach(atk => { if (multipliers[atk] !== undefined) multipliers[atk] *= 0.5; });
+                rels.noFrom.forEach(atk => { if (multipliers[atk] !== undefined) multipliers[atk] *= 0; });
+            }
+
+            const weakList = [];
+            for (const t of POKEMON_TYPES) {
+                const mult = multipliers[t.slug];
+                if (mult >= 2) {
+                    weakList.push({
+                        type: t.name,
+                        slug: t.slug,
+                        color: t.color,
+                        multiplier: mult
+                    });
+                }
+            }
+            // Sort 4x weaknesses before 2x weaknesses
+            weakList.sort((a, b) => b.multiplier - a.multiplier);
+            return weakList;
+        }
+
+        // Helper to fetch N distinct random Pokémon (excluding specific names)
+        async function getDistinctRandomPokemon(count, excludeNames = new Set()) {
+            const picked = [];
+            const usedNames = new Set(excludeNames);
+            let attempts = 0;
+
+            while (picked.length < count && attempts < 30) {
+                attempts++;
+                const batchSize = count - picked.length;
+                const randIds = Array.from({ length: batchSize }, () => getRandomPokemonIdForSelectedGen());
+                const candidates = await Promise.all(randIds.map(id => fetchPokemonById(id)));
+
+                for (const candidate of candidates) {
+                    if (picked.length >= count) break;
+                    if (!usedNames.has(candidate.name)) {
+                        usedNames.add(candidate.name);
+                        picked.push(candidate);
+                    }
+                }
+            }
+
+            // Guarantee full count even if offline fallback pool is small
+            for (const fb of shuffleArray(FALLBACK_POKEMON)) {
+                if (picked.length >= count) break;
+                if (!usedNames.has(fb.name)) {
+                    usedNames.add(fb.name);
+                    picked.push(fb);
+                }
+            }
+
+            return picked;
+        }
+
+        // --- Build a Complete Question Round Object ---
+        async function buildQuestionRound(modeToUse) {
+            const activeType = modeToUse === 'mixed'
+                ? ['name', 'type', 'ability', 'weakness'][Math.floor(Math.random() * 4)]
+                : modeToUse;
+
+            const targetId = getRandomPokemonIdForSelectedGen();
+            const pokemon = await fetchPokemonById(targetId);
+
+            if (activeType === 'name') {
+                const decoys = await getDistinctRandomPokemon(3, new Set([pokemon.name]));
+                const choices = shuffleArray([
+                    { label: pokemon.name, isCorrect: true },
+                    ...decoys.map(d => ({ label: d.name, isCorrect: false }))
+                ]);
+                return {
+                    questionType: 'name',
+                    prompt: "Who's that Pokémon?",
+                    pokemon,
+                    choices
+                };
+            }
+
+            if (activeType === 'type') {
+                const correctTypeCombo = pokemon.types.join(' / ');
+                const distractors = new Set();
+
+                while (distractors.size < 3) {
+                    const t1 = POKEMON_TYPES[Math.floor(Math.random() * POKEMON_TYPES.length)].name;
+                    const isDual = Math.random() < 0.45;
+                    let combo = t1;
+                    if (isDual) {
+                        const t2 = POKEMON_TYPES[Math.floor(Math.random() * POKEMON_TYPES.length)].name;
+                        if (t2 !== t1) combo = `${t1} / ${t2}`;
+                    }
+                    if (combo !== correctTypeCombo) {
+                        distractors.add(combo);
+                    }
+                }
+
+                const choices = shuffleArray([
+                    { label: correctTypeCombo, isCorrect: true },
+                    ...Array.from(distractors).map(c => ({ label: c, isCorrect: false }))
+                ]);
+                return {
+                    questionType: 'type',
+                    prompt: `What is ${pokemon.name}'s type?`,
+                    pokemon,
+                    choices
+                };
+            }
+
+            if (activeType === 'ability') {
+                const correctAbility = pokemon.abilities[Math.floor(Math.random() * pokemon.abilities.length)];
+                const ownedSet = new Set(pokemon.abilities);
+                const distractors = new Set();
+
+                for (const ab of shuffleArray(ABILITY_POOL)) {
+                    if (distractors.size >= 3) break;
+                    if (!ownedSet.has(ab)) {
+                        distractors.add(ab);
+                    }
+                }
+
+                const choices = shuffleArray([
+                    { label: correctAbility, isCorrect: true },
+                    ...Array.from(distractors).map(ab => ({ label: ab, isCorrect: false }))
+                ]);
+                return {
+                    questionType: 'ability',
+                    prompt: `What is one of ${pokemon.name}'s abilities?`,
+                    pokemon,
+                    choices
+                };
+            }
+
+            // activeType === 'weakness'
+            const weaknesses = await calculatePokemonWeaknesses(pokemon.rawTypes);
+            const targetWeaknessSig = weaknesses.map(w => `${w.type}:${w.multiplier}`).join('|');
+
+            // Pick 3 distinct decoy Pokémon whose weakness profiles do NOT match the mystery Pokémon
+            const decoys = [];
+            const usedNames = new Set([pokemon.name]);
+            let attempts = 0;
+
+            while (decoys.length < 3 && attempts < 25) {
+                attempts++;
+                const candidates = await getDistinctRandomPokemon(3 - decoys.length, usedNames);
+                for (const cand of candidates) {
+                    if (decoys.length >= 3) break;
+                    const candWeaknesses = await calculatePokemonWeaknesses(cand.rawTypes);
+                    const candSig = candWeaknesses.map(w => `${w.type}:${w.multiplier}`).join('|');
+                    if (candSig === targetWeaknessSig && attempts < 18) continue;
+                    usedNames.add(cand.name);
+                    decoys.push(cand);
+                }
+            }
+
+            if (decoys.length < 3) {
+                const fillers = await getDistinctRandomPokemon(3 - decoys.length, usedNames);
+                decoys.push(...fillers);
+            }
+
+            const choices = shuffleArray([
+                { label: pokemon.name, isCorrect: true },
+                ...decoys.slice(0, 3).map(d => ({ label: d.name, isCorrect: false }))
+            ]);
+
+            return {
+                questionType: 'weakness',
+                prompt: "Guess the Pokémon by its weaknesses!",
+                pokemon,
+                weaknesses,
+                choices
+            };
+        }
+
+        function prefetchNextRound() {
+            const modeSnapshot = selectedQuizMode;
+            const genSnapshot = selectedGenKey;
+            buildQuestionRound(modeSnapshot)
+                .then(round => {
+                    if (selectedQuizMode === modeSnapshot && selectedGenKey === genSnapshot) {
+                        prefetchedRound = round;
+                    }
+                })
+                .catch(() => {
+                    prefetchedRound = null;
+                });
+        }
+
+        // --- Render Question & UI State ---
+        async function loadNewQuestion() {
+            clearTimeout(autoNextTimeout);
+            hasAnswered = false;
+            nextBtn.disabled = true;
+            optionsContainer.innerHTML = '';
+            feedbackSubtextEl.textContent = 'Select the correct answer below';
+            feedbackSubtextEl.className = 'text-xs text-red-100 mt-0.5 min-h-[1rem] font-medium';
+
+            // Show Loading State
+            loaderEl.classList.remove('hidden');
+            spriteWrapperEl.classList.add('hidden');
+            spriteWrapperEl.classList.remove('flex');
+            weaknessDisplayEl.classList.add('hidden');
+            dexNumberEl.textContent = '#???';
+            genBadgeEl.textContent = 'Scanning...';
+
+            let round = null;
+            if (prefetchedRound) {
+                round = prefetchedRound;
+                prefetchedRound = null;
+            } else {
+                round = await buildQuestionRound(selectedQuizMode);
+            }
+
+            currentQuestion = round;
+            const { questionType, prompt, pokemon, weaknesses, choices } = round;
+
+            // If Auto BGM is selected while playing All Gens, smoothly update tempo/theme to match this Pokémon's Gen
+            if (isBgmPlaying && bgmTrackSelect.value === 'auto' && selectedGenKey === 'all') {
+                restartBgmLoop();
+            }
+
+            // Preload sprite image
+            await new Promise(resolve => {
+                const imgProbe = new Image();
+                imgProbe.onload = resolve;
+                imgProbe.onerror = resolve;
+                imgProbe.src = pokemon.sprite;
+            });
+
+            loaderEl.classList.add('hidden');
+            genBadgeEl.textContent = getGenerationLabel(pokemon.id);
+            questionTextEl.textContent = prompt;
+
+            if (questionType === 'weakness') {
+                // Hide sprite & Dex number during question; display defensive weaknesses
+                dexNumberEl.textContent = '#???';
+                spriteWrapperEl.classList.add('hidden');
+                spriteWrapperEl.classList.remove('flex');
+                weaknessDisplayEl.classList.remove('hidden');
+
+                if (!weaknesses || weaknesses.length === 0) {
+                    weaknessBadgesEl.innerHTML = `<span class="px-3 py-1 rounded-lg bg-slate-700 text-white text-xs font-extrabold">No 2x/4x Weaknesses!</span>`;
+                } else {
+                    weaknessBadgesEl.innerHTML = weaknesses.map(w => `
+                        <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-extrabold uppercase tracking-wide shadow-xs ${w.color}">
+                            <span>${w.type}</span>
+                            <span class="bg-black/25 px-1.5 py-0.2 rounded text-[10px] font-black">${w.multiplier}x</span>
+                        </span>
+                    `).join('');
+                }
+
+                const typeCountLabel = pokemon.types.length === 1 ? 'Single-Type Pokémon' : 'Dual-Type Pokémon';
+                weaknessClueEl.textContent = `Clue: ${typeCountLabel} • ${getGenerationLabel(pokemon.id)}`;
+            } else {
+                // Show Pokémon sprite for Name, Type, and Ability modes
+                weaknessDisplayEl.classList.add('hidden');
+                spriteWrapperEl.classList.remove('hidden');
+                spriteWrapperEl.classList.add('flex');
+
+                dexNumberEl.textContent = `#${String(pokemon.id).padStart(4, '0')}`;
+                pokemonImgEl.src = pokemon.sprite;
+                pokemonImgEl.onerror = () => {
+                    pokemonImgEl.src = `https://placehold.co/180x180/e2e8f0/1e293b?text=${encodeURIComponent(pokemon.name)}`;
+                };
+
+                // Apply silhouette if Shadow Mode is enabled (or in Name mode with Shadow active)
+                if (isSilhouetteMode) {
+                    pokemonImgEl.className = 'w-36 h-36 sm:w-40 sm:h-40 object-contain silhouette';
+                } else {
+                    pokemonImgEl.className = 'w-36 h-36 sm:w-40 sm:h-40 object-contain revealed';
+                }
+
+                // Show name pill on screen when guessing Type or Ability (unless hidden by Shadow Mode)
+                if ((questionType === 'type' || questionType === 'ability') && !isSilhouetteMode) {
+                    pokemonNameTagEl.textContent = pokemon.name;
+                    pokemonNameTagEl.classList.remove('hidden');
+                } else {
+                    pokemonNameTagEl.classList.add('hidden');
+                }
+            }
+
+            // Render 4 Vertical Answer Buttons
+            const letters = ['A', 'B', 'C', 'D'];
+            choices.forEach((choice, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.correct = choice.isCorrect ? 'true' : 'false';
+                btn.className = 'option-btn w-full flex items-center justify-between bg-white hover:bg-amber-50 active:scale-[0.99] text-slate-800 font-bold text-sm sm:text-base py-3 px-4 rounded-xl border-b-4 border-slate-300 shadow-sm transition cursor-pointer text-left';
+
+                // Show colored type pill(s) if in Type mode
+                let rightBadgeHtml = '';
+                if (questionType === 'type') {
+                    const parts = choice.label.split(' / ');
+                    rightBadgeHtml = `<div class="flex items-center space-x-1">${parts.map(part => {
+                        const typeObj = POKEMON_TYPES.find(t => t.name === part);
+                        return typeObj
+                            ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wider ${typeObj.color}">${part}</span>`
+                            : '';
+                    }).join('')}</div>`;
+                }
+
+                btn.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <span class="w-7 h-7 rounded-lg bg-slate-100 border border-slate-300 text-slate-600 font-extrabold text-xs flex items-center justify-center shrink-0">${letters[idx]}</span>
+                        <span>${choice.label}</span>
+                    </div>
+                    ${rightBadgeHtml}
+                `;
+
+                btn.addEventListener('click', () => handleAnswerSelection(btn, choice));
+                optionsContainer.appendChild(btn);
+            });
+
+            // Start prefetching the next question in the background
+            prefetchNextRound();
+        }
+
+        // --- Handle Answer Click ---
+        function handleAnswerSelection(selectedBtn, choice) {
+            if (hasAnswered || !currentQuestion) return;
+            hasAnswered = true;
+
+            const { questionType, pokemon } = currentQuestion;
+            const allButtons = optionsContainer.querySelectorAll('.option-btn');
+
+            // Reveal Mystery Pokémon Sprite & Dex Number
+            dexNumberEl.textContent = `#${String(pokemon.id).padStart(4, '0')}`;
+            if (questionType === 'weakness') {
+                weaknessDisplayEl.classList.add('hidden');
+                spriteWrapperEl.classList.remove('hidden');
+                spriteWrapperEl.classList.add('flex');
+                pokemonImgEl.src = pokemon.sprite;
+                pokemonImgEl.className = 'w-36 h-36 sm:w-40 sm:h-40 object-contain revealed';
+            } else {
+                pokemonImgEl.classList.remove('silhouette');
+                pokemonImgEl.classList.add('revealed');
+            }
+
+            pokemonNameTagEl.textContent = `${pokemon.name} (${pokemon.types.join(' / ')})`;
+            pokemonNameTagEl.classList.remove('hidden');
+
+            // Highlight Buttons
+            allButtons.forEach(btn => {
+                btn.disabled = true;
+                btn.classList.remove('hover:bg-amber-50', 'cursor-pointer');
+                const isBtnCorrect = btn.dataset.correct === 'true';
+
+                if (isBtnCorrect) {
+                    btn.className = 'option-btn w-full flex items-center justify-between bg-emerald-500 text-white font-extrabold text-sm sm:text-base py-3 px-4 rounded-xl border-b-4 border-emerald-700 shadow-md transition text-left';
+                } else if (btn === selectedBtn && !choice.isCorrect) {
+                    btn.className = 'option-btn w-full flex items-center justify-between bg-rose-500 text-white font-extrabold text-sm sm:text-base py-3 px-4 rounded-xl border-b-4 border-rose-700 shadow-md transition text-left';
+                } else {
+                    btn.classList.add('opacity-55');
+                }
+            });
+
+            if (choice.isCorrect) {
+                score += 10;
+                streak += 1;
+                if (streak > bestStreak) {
+                    bestStreak = streak;
+                }
+                playRetroSound('correct');
+                feedbackSubtextEl.textContent = `Gotcha! It's ${pokemon.name}!`;
+                feedbackSubtextEl.className = 'text-xs text-emerald-300 mt-0.5 min-h-[1rem] font-extrabold';
+            } else {
+                streak = 0;
+                playRetroSound('wrong');
+                const correctChoice = currentQuestion.choices.find(c => c.isCorrect);
+                feedbackSubtextEl.textContent = `Oh no! Correct answer: ${correctChoice ? correctChoice.label : pokemon.name}`;
+                feedbackSubtextEl.className = 'text-xs text-amber-200 mt-0.5 min-h-[1rem] font-extrabold';
+            }
+
+            scoreDisplay.textContent = score;
+            streakDisplay.textContent = `${streak}🔥`;
+            bestDisplay.textContent = `${bestStreak}🏆`;
+            nextBtn.disabled = false;
+
+            if (autoNextCheckbox.checked) {
+                autoNextTimeout = setTimeout(() => {
+                    loadNewQuestion();
+                }, 1500);
+            }
+        }
+
+        // --- Mode & Control Listeners ---
+        function setQuizMode(newMode) {
+            playRetroSound('click');
+            selectedQuizMode = newMode;
+            prefetchedRound = null;
+
+            Object.entries(modeButtons).forEach(([modeKey, btnEl]) => {
+                if (modeKey === newMode) {
+                    btnEl.className = 'py-1.5 rounded-lg font-bold bg-white text-red-700 shadow-sm transition cursor-pointer text-center';
+                } else {
+                    btnEl.className = 'py-1.5 rounded-lg font-bold text-red-100 hover:text-white transition cursor-pointer text-center';
+                }
+            });
+
+            loadNewQuestion();
+        }
+
+        Object.entries(modeButtons).forEach(([modeKey, btnEl]) => {
+            btnEl.addEventListener('click', () => setQuizMode(modeKey));
+        });
+
+        genFilterSelect.addEventListener('change', (e) => {
+            playRetroSound('click');
+            selectedGenKey = e.target.value;
+            prefetchedRound = null;
+            if (isBgmPlaying && bgmTrackSelect.value === 'auto') {
+                bgmStep = 0;
+                restartBgmLoop();
+            }
+            loadNewQuestion();
+        });
+
+        bgmToggleBtn.addEventListener('click', () => {
+            toggleBgm();
+        });
+
+        bgmTrackSelect.addEventListener('change', () => {
+            playRetroSound('click');
+            bgmStep = 0;
+            if (isBgmPlaying) {
+                restartBgmLoop();
+            }
+        });
+
+        bgmVolumeSlider.addEventListener('input', (e) => {
+            bgmVolume = Number(e.target.value) / 100;
+        });
+
+        silhouetteToggle.addEventListener('click', () => {
+            playRetroSound('click');
+            isSilhouetteMode = !isSilhouetteMode;
+            if (isSilhouetteMode) {
+                silhouetteToggle.classList.add('bg-amber-400', 'text-slate-900', 'border-amber-300');
+                silhouetteToggle.classList.remove('bg-red-950/60', 'hover:bg-red-950');
+                if (!hasAnswered && currentQuestion && currentQuestion.questionType !== 'weakness') {
+                    pokemonImgEl.classList.remove('revealed');
+                    pokemonImgEl.classList.add('silhouette');
+                    pokemonNameTagEl.classList.add('hidden');
+                }
+            } else {
+                silhouetteToggle.classList.remove('bg-amber-400', 'text-slate-900', 'border-amber-300');
+                silhouetteToggle.classList.add('bg-red-950/60', 'hover:bg-red-950');
+                if (currentQuestion && currentQuestion.questionType !== 'weakness') {
+                    pokemonImgEl.classList.remove('silhouette');
+                    pokemonImgEl.classList.add('revealed');
+                    if (currentQuestion.questionType === 'type' || currentQuestion.questionType === 'ability') {
+                        pokemonNameTagEl.textContent = currentQuestion.pokemon.name;
+                        pokemonNameTagEl.classList.remove('hidden');
+                    }
+                }
+            }
+        });
+
+        soundToggle.addEventListener('click', () => {
+            isSoundEnabled = !isSoundEnabled;
+            soundToggle.textContent = isSoundEnabled ? 'SFX 🔊' : 'SFX 🔇';
+            if (isSoundEnabled) playRetroSound('click');
+        });
+
+        nextBtn.addEventListener('click', () => {
+            playRetroSound('click');
+            loadNewQuestion();
+        });
+
+        // Keyboard Shortcuts (1-4 or A-D for choices, Enter/Space for Next)
+        document.addEventListener('keydown', (e) => {
+            const key = e.key.toUpperCase();
+            const map = { '1': 0, 'A': 0, '2': 1, 'B': 1, '3': 2, 'C': 2, '4': 3, 'D': 3 };
+            if (key in map && !hasAnswered) {
+                const btns = optionsContainer.querySelectorAll('.option-btn');
+                if (btns[map[key]]) btns[map[key]].click();
+            } else if ((e.key === 'Enter' || e.key === ' ') && hasAnswered && !nextBtn.disabled) {
+                e.preventDefault();
+                nextBtn.click();
+            }
+        });
+
+        // Initialize First Question on Page Load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadNewQuestion();
+        });
+    </script>
+</body>
+</html>
